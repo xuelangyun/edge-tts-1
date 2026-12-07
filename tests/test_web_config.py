@@ -13,7 +13,7 @@ from edge_tts.web import _parse_int, _tts_rate, build_legado_config
 def test_legado_config_uses_http_tts_post_form_schema() -> None:
     config = build_legado_config(
         "https://tts.example.com",
-        "Edge 晓晓（女声·自然）",
+        "Edge 晓晓 (女声·自然)",
         "zh-CN-XiaoxiaoNeural",
         0,
         0,
@@ -21,7 +21,7 @@ def test_legado_config_uses_http_tts_post_form_schema() -> None:
 
     assert len(config) == 1
     source = config[0]
-    assert source["name"] == "Edge 晓晓（女声·自然）"
+    assert source["name"] == "Edge 晓晓 (女声·自然)"
     assert source["id"] < 0
 
     endpoint, request_json = source["url"].split(",", 1)
