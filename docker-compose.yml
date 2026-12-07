@@ -1,0 +1,15 @@
+services:
+  edge-tts:
+    image: swr.cn-east-3.myhuaweicloud.com/galbot/edge-tts:latest
+    container_name: edge-tts
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${EDGE_TTS_PORT:-8080}:8080"
+    environment:
+      EDGE_TTS_HOST: 0.0.0.0
+      EDGE_TTS_PORT: 8080
+      EDGE_TTS_PUBLIC_BASE_URL: ${EDGE_TTS_PUBLIC_BASE_URL:-}
+      EDGE_TTS_DEFAULT_VOICE: ${EDGE_TTS_DEFAULT_VOICE:-zh-CN-XiaoxiaoNeural}
+      EDGE_TTS_MAX_CHARS: ${EDGE_TTS_MAX_CHARS:-5000}
+      EDGE_TTS_MAX_CONCURRENT: ${EDGE_TTS_MAX_CONCURRENT:-4}
