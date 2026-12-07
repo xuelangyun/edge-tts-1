@@ -1,7 +1,10 @@
+import asyncio
 import json
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
+import edge_tts.web as edge_web
 from edge_tts.web import _parse_int, _tts_rate, build_legado_config
 
 
@@ -71,6 +74,61 @@ def test_form_parameter_units_are_accepted() -> None:
 def test_invalid_legado_speed_is_rejected() -> None:
     with pytest.raises(ValueError):
         _tts_rate({"speed": "4"})
+
+
+def test_form_post_decodes_text_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeCommunicate:
+        def __init__(
+            self,
+            text: str,
+            voice: str,
+            *,
+            rate: str,
+            volume: str,
+            pitch: str,
+            proxy: str | None,
+        ) -> None:
+            captured.update(
+                text=text,
+                voice=voice,
+                rate=rate,
+                volume=volume,
+                pitch=pitch,
+                proxy=proxy,
+            )
+
+        async def stream(self):
+            yield {"type": "audio", "data": b"fake-mp3"}
+
+    monkeypatch.setattr(edge_web, "Communicate", FakeCommunicate)
+
+    async def run_request() -> None:
+        async with TestClient(TestServer(edge_web.create_app())) as client:
+            response = await client.post(
+                "/api/tts",
+                data=(
+                    "voice=zh-CN-XiaoxiaoNeural"
+                    "&pitch=%2B0Hz"
+                    "&volume=%2B0%25"
+                    "&speed=30"
+                    "&text=50%25%20%26%20hello"
+                ),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            assert response.status == 200
+            assert await response.read() == b"fake-mp3"
+
+    asyncio.run(run_request())
+    assert captured == {
+        "text": "50% & hello",
+        "voice": "zh-CN-XiaoxiaoNeural",
+        "rate": "+50%",
+        "volume": "+0%",
+        "pitch": "+0Hz",
+        "proxy": edge_web.PROXY,
+    }
 
 
 def test_legado_config_has_stable_id_for_same_engine() -> None:
