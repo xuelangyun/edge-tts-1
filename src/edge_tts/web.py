@@ -93,7 +93,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 <p class="hint">下面展示服务端实际生成的 JSON 配置，以及阅读 App 将打开的一键导入链接。请核对服务地址、音色和参数后再确认。</p>
 <div class="preview-block"><label for="previewJson">阅读 App 实际导入的 JSON 配置</label><pre id="previewJson"></pre></div>
 <div class="preview-block"><label for="previewLink">一键导入链接</label><pre id="previewLink"></pre></div>
-<div class="tip">编码提示：URL 中的 <code>%</code> 属于参数传输编码。不要手动添加反斜杠或重复替换百分号；预览会保留当前配置中的完整文本编码规则。URL 编码与正文中“%”符号的语音读法是两回事。</div>
+<div class="tip">编码提示：阅读 App 使用一次 <code>encodeURIComponent(speakText)</code> 编码文本；服务端按表单规则自动解码一次，再把原文交给 Edge TTS。不要手动重复编码或替换百分号。</div>
 <div class="actions"><button id="confirmImport">确认并打开阅读 App</button><button id="closePreview" class="secondary">关闭预览</button></div>
 </div>
 </section>
@@ -203,11 +203,18 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 
 
 def _parse_int(
-    data: Mapping[str, Any], key: str, default: int, minimum: int, maximum: int
+    data: Mapping[str, Any],
+    key: str,
+    default: int,
+    minimum: int,
+    maximum: int,
+    suffix: str = "",
 ) -> int:
     value = data.get(key, default)
     if isinstance(value, bool):
         raise ValueError(f"{key} must be an integer")
+    if suffix and isinstance(value, str) and value.endswith(suffix):
+        value = value[: -len(suffix)]
     try:
         parsed = int(value)
     except (TypeError, ValueError) as exc:
@@ -215,6 +222,14 @@ def _parse_int(
     if parsed < minimum or parsed > maximum:
         raise ValueError(f"{key} must be between {minimum} and {maximum}")
     return parsed
+
+
+def _tts_rate(data: Mapping[str, Any]) -> int:
+    """Read the native Legado speakSpeed (5–50) or the legacy rate value."""
+    if "speed" in data:
+        speak_speed = _parse_int(data, "speed", 5, 5, 50)
+        return (speak_speed - 5) * 2
+    return _parse_int(data, "rate", 0, -100, 200)
 
 
 def _base_url(request: web.Request) -> str:
@@ -249,12 +264,22 @@ def _base_url(request: web.Request) -> str:
 def build_legado_config(
     base_url: str, name: str, voice: str, volume: int, pitch: int
 ) -> list[dict[str, Any]]:
-    """Build the JSON accepted by Legado's online TTS importer."""
-    text_rule = "{{java.encodeURI(java.encodeURI(speakText))}}"
-    rate_rule = "{{String((speakSpeed - 5) * 2)}}"
-    query = (
-        f"text={text_rule}&voice={quote(voice, safe='')}"
-        f"&rate={rate_rule}&volume={volume}&pitch={pitch}"
+    """Build a Legado HTTP TTS config using its POST/form request syntax."""
+    body = (
+        f"voice={quote(voice, safe='')}"
+        f"&pitch={quote(f'{pitch:+d}Hz', safe='')}"
+        f"&volume={quote(f'{volume:+d}%', safe='')}"
+        "&speed={{speakSpeed}}"
+        "&text={{encodeURIComponent(speakText)}}"
+    )
+    request_options = json.dumps(
+        {
+            "method": "POST",
+            "headers": {"Content-Type": "application/x-www-form-urlencoded"},
+            "body": body,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
     stable_key = f"{base_url}|{voice}|{volume}|{pitch}"
     source_id = -(
@@ -265,10 +290,7 @@ def build_legado_config(
         {
             "id": source_id,
             "name": name,
-            "url": f"{base_url.rstrip('/')}/api/tts?{query}",
-            "contentType": "audio/mpeg",
-            "concurrentRate": "2",
-            "lastUpdateTime": int(time.time() * 1000),
+            "url": f"{base_url.rstrip('/')}/api/tts,{request_options}",
         }
     ]
 
@@ -317,11 +339,19 @@ async def voices(request: web.Request) -> web.Response:
 async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
     if request.method == "POST":
         try:
-            data = await request.json()
+            if request.content_type == "application/x-www-form-urlencoded":
+                data = await request.post()
+            elif request.content_type == "application/json":
+                data = await request.json()
+            else:
+                return web.json_response(
+                    {"error": "POST 仅支持 JSON 或 application/x-www-form-urlencoded"},
+                    status=415,
+                )
         except (ValueError, web.HTTPException):
-            return web.json_response({"error": "请求体必须是有效 JSON"}, status=400)
-        if not isinstance(data, dict):
-            return web.json_response({"error": "请求体必须是 JSON 对象"}, status=400)
+            return web.json_response({"error": "请求体格式无效"}, status=400)
+        if not isinstance(data, Mapping):
+            return web.json_response({"error": "请求体必须是对象"}, status=400)
     else:
         data = request.query
 
@@ -337,9 +367,9 @@ async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
         return web.json_response({"error": "voice 必须是有效的音色名称"}, status=400)
 
     try:
-        rate = _parse_int(data, "rate", 0, -100, 200)
-        volume = _parse_int(data, "volume", 0, -100, 100)
-        pitch = _parse_int(data, "pitch", 0, -1000, 1000)
+        rate = _tts_rate(data)
+        volume = _parse_int(data, "volume", 0, -100, 100, suffix="%")
+        pitch = _parse_int(data, "pitch", 0, -1000, 1000, suffix="Hz")
         communicate = Communicate(
             text,
             voice.strip(),
