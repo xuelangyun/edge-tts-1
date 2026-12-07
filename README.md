@@ -39,13 +39,13 @@ Without this setting, the service derives the URL from the incoming request host
 
 ### Docker
 
-The repository publishes multi-architecture images to GitHub Container Registry:
+After this change is merged, the Docker workflow publishes multi-architecture images to GitHub Container Registry:
 
 ~~~text
 ghcr.io/xuelangyun/edge-tts-1:latest
 ~~~
 
-Start with Docker Compose:
+For anonymous pulls, set the GHCR package visibility to Public after its first successful publish. Start with Docker Compose:
 
 ~~~bash
 docker compose up -d

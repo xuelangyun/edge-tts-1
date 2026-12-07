@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import time
@@ -197,7 +198,7 @@ def _base_url(request: web.Request) -> str:
             raise ValueError("Unable to determine the public service URL")
         candidate = f"{scheme}://{host}"
     parsed = urlsplit(candidate)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password:
+    if (parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment):
         raise ValueError("EDGE_TTS_PUBLIC_BASE_URL must be an absolute HTTP(S) URL")
     return candidate
 
@@ -347,7 +348,7 @@ async def legado_config(request: web.Request) -> web.Response:
         config = build_legado_config(_base_url(request), name, voice, volume, pitch)
     except ValueError as exc:
         return web.json_response({"error": str(exc)}, status=400)
-    return web.json_response(config, headers={"Cache-Control": "no-store"}, dumps=lambda value: __import__("json").dumps(value, ensure_ascii=False))
+    return web.json_response(config, headers={"Cache-Control": "no-store"}, dumps=lambda value: json.dumps(value, ensure_ascii=False))
 
 
 def create_app() -> web.Application:

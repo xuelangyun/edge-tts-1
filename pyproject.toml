@@ -29,7 +29,11 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
+# Development dependencies (PEP 735). `uv sync` installs them by default;
+# with pip >= 25.1, use `pip install --group dev -e .`.
 [dependency-groups]
+# Lower bounds keep `--resolution lowest-direct` (used in CI to test the
+# minimum runtime dependencies) from picking ancient tool versions.
 dev = [
     "mypy>=1.14",
     "pre-commit>=3.5",
@@ -59,16 +63,20 @@ line-length = 88
 
 [tool.ruff.lint]
 select = [
-    "E", "W",
-    "F",
-    "I",
-    "B",
-    "UP",
-    "SIM",
-    "PL",
-    "RUF",
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # isort
+    "B",       # flake8-bugbear
+    "UP",      # pyupgrade
+    "SIM",     # flake8-simplify
+    "PL",      # pylint rules
+    "RUF",     # ruff-specific
 ]
-ignore = ["E501", "PLR2004", "SIM115"]
+ignore = [
+    "E501",     # line length is left to the formatter
+    "PLR2004",  # magic values in comparisons; too noisy for protocol code
+    "SIM115",   # files are opened and closed across try/finally on purpose
+]
 
 [tool.ruff.lint.pylint]
 max-args = 10
@@ -77,6 +85,7 @@ max-locals = 20
 max-statements = 55
 
 [tool.ruff.lint.per-file-ignores]
+# Platform-specific modules are imported only on the platform that has them.
 "src/edge_playback/*" = ["PLC0415"]
 
 [tool.mypy]
@@ -85,3 +94,7 @@ strict = true
 disallow_any_unimported = true
 disallow_any_decorated = true
 warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
