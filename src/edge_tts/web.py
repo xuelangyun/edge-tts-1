@@ -225,7 +225,7 @@ def _parse_int(
 
 
 def _tts_rate(data: Mapping[str, Any]) -> int:
-    """Read the native Legado speakSpeed (5–50) or the legacy rate value."""
+    """Read the native Legado speakSpeed (5-50) or the legacy rate value."""
     if "speed" in data:
         speak_speed = _parse_int(data, "speed", 5, 5, 50)
         return (speak_speed - 5) * 2
@@ -336,13 +336,19 @@ async def voices(request: web.Request) -> web.Response:
             )
 
 
-async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
+async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911, PLR0912
+    data: dict[str, Any]
     if request.method == "POST":
         try:
             if request.content_type == "application/x-www-form-urlencoded":
                 data = dict(await request.post())
             elif request.content_type == "application/json":
-                data = await request.json()
+                json_data = await request.json()
+                if not isinstance(json_data, dict):
+                    return web.json_response(
+                        {"error": "请求体必须是 JSON 对象"}, status=400
+                    )
+                data = json_data
             else:
                 return web.json_response(
                     {"error": "POST 仅支持 JSON 或 application/x-www-form-urlencoded"},
@@ -350,10 +356,8 @@ async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
                 )
         except (ValueError, web.HTTPException):
             return web.json_response({"error": "请求体格式无效"}, status=400)
-        if not isinstance(data, Mapping):
-            return web.json_response({"error": "请求体必须是对象"}, status=400)
     else:
-        data = request.query
+        data = dict(request.query)
 
     text = data.get("text", "")
     voice = data.get("voice", DEFAULT_VOICE)
