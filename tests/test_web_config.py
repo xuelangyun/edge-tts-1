@@ -28,9 +28,7 @@ def test_legado_config_uses_http_tts_post_form_schema() -> None:
     assert endpoint == "https://tts.example.com/api/tts"
     request = json.loads(request_json)
     assert request["method"] == "POST"
-    assert request["headers"] == {
-        "Content-Type": "application/x-www-form-urlencoded"
-    }
+    assert request["headers"] == {"Content-Type": "application/x-www-form-urlencoded"}
     assert request["body"] == (
         "voice=zh-CN-XiaoxiaoNeural"
         "&pitch=%2B0Hz"
