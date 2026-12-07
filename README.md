@@ -27,7 +27,7 @@ Open `http://localhost:8080` in a browser.
 3. Tap **阅读 App 一键导入** on the Android device.
 4. Confirm the new HTTP TTS engine in 阅读.
 
-The exported configuration uses the selected voice. 阅读's own speech-speed setting is also supported: its `speakSpeed` value (5–50) is mapped to Edge TTS rate (0–90%).
+The exported configuration follows 阅读's HTTP TTS POST format and sends `application/x-www-form-urlencoded` fields. Text is encoded once with `encodeURIComponent(speakText)` and decoded by the form parser on the server. The selected voice, volume and pitch are included in the form body. 阅读's native `speakSpeed` value (5–50) is mapped to Edge TTS rate (0–90%).
 
 When deploying behind a reverse proxy or using a public domain, set `EDGE_TTS_PUBLIC_BASE_URL` to the externally reachable base URL. For example:
 
