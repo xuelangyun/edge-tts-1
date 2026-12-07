@@ -87,6 +87,7 @@ max-statements = 55
 [tool.ruff.lint.per-file-ignores]
 # Platform-specific modules are imported only on the platform that has them.
 "src/edge_playback/*" = ["PLC0415"]
+"src/edge_tts/web.py" = ["RUF001"]
 
 [tool.mypy]
 files = ["src", "examples", "tests"]

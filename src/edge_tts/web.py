@@ -192,13 +192,28 @@ def _base_url(request: web.Request) -> str:
     if configured:
         candidate = configured.rstrip("/")
     else:
-        scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
-        host = request.headers.get("X-Forwarded-Host", request.host).split(",")[0].strip()
+        scheme = (
+            request.headers.get("X-Forwarded-Proto", request.scheme)
+            .split(",")[0]
+            .strip()
+        )
+        host = (
+            request.headers.get("X-Forwarded-Host", request.host)
+            .split(",")[0]
+            .strip()
+        )
         if scheme not in {"http", "https"} or not host:
             raise ValueError("Unable to determine the public service URL")
         candidate = f"{scheme}://{host}"
     parsed = urlsplit(candidate)
-    if (parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment):
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.netloc
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
         raise ValueError("EDGE_TTS_PUBLIC_BASE_URL must be an absolute HTTP(S) URL")
     return candidate
 
@@ -214,15 +229,20 @@ def build_legado_config(
         f"&rate={rate_rule}&volume={volume}&pitch={pitch}"
     )
     stable_key = f"{base_url}|{voice}|{volume}|{pitch}"
-    source_id = -(int.from_bytes(hashlib.sha256(stable_key.encode("utf-8")).digest()[:7], "big") + 1)
-    return [{
-        "id": source_id,
-        "name": name,
-        "url": f"{base_url.rstrip('/')}/api/tts?{query}",
-        "contentType": "audio/mpeg",
-        "concurrentRate": "2",
-        "lastUpdateTime": int(time.time() * 1000),
-    }]
+    source_id = -(
+        int.from_bytes(hashlib.sha256(stable_key.encode("utf-8")).digest()[:7], "big")
+        + 1
+    )
+    return [
+        {
+            "id": source_id,
+            "name": name,
+            "url": f"{base_url.rstrip('/')}/api/tts?{query}",
+            "contentType": "audio/mpeg",
+            "concurrentRate": "2",
+            "lastUpdateTime": int(time.time() * 1000),
+        }
+    ]
 
 
 async def index(request: web.Request) -> web.Response:
@@ -247,10 +267,13 @@ async def voices(request: web.Request) -> web.Response:
                 {
                     "locale": item.get("Locale", ""),
                     "short_name": item.get("ShortName", ""),
-                    "friendly_name": item.get("FriendlyName", item.get("ShortName", "")),
+                    "friendly_name": item.get(
+                        "FriendlyName", item.get("ShortName", "")
+                    ),
                     "gender": item.get("Gender", ""),
                 }
-                for item in available if item.get("ShortName")
+                for item in available
+                if item.get("ShortName")
             ]
             request.app["voices_cache"] = simplified
             request.app["voices_cached_at"] = time.monotonic()
@@ -263,7 +286,7 @@ async def voices(request: web.Request) -> web.Response:
             )
 
 
-async def tts(request: web.Request) -> web.StreamResponse:
+async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
     if request.method == "POST":
         try:
             data = await request.json()
@@ -279,7 +302,9 @@ async def tts(request: web.Request) -> web.StreamResponse:
     if not isinstance(text, str) or not text.strip():
         return web.json_response({"error": "朗读文本不能为空"}, status=400)
     if len(text) > MAX_CHARS:
-        return web.json_response({"error": f"单次最多支持 {MAX_CHARS} 个字符"}, status=413)
+        return web.json_response(
+            {"error": f"单次最多支持 {MAX_CHARS} 个字符"}, status=413
+        )
     if not isinstance(voice, str) or not voice.strip():
         return web.json_response({"error": "voice 必须是有效的音色名称"}, status=400)
 
@@ -288,8 +313,12 @@ async def tts(request: web.Request) -> web.StreamResponse:
         volume = _parse_int(data, "volume", 0, -100, 100)
         pitch = _parse_int(data, "pitch", 0, -1000, 1000)
         communicate = Communicate(
-            text, voice.strip(), rate=f"{rate:+d}%",
-            volume=f"{volume:+d}%", pitch=f"{pitch:+d}Hz", proxy=PROXY
+            text,
+            voice.strip(),
+            rate=f"{rate:+d}%",
+            volume=f"{volume:+d}%",
+            pitch=f"{pitch:+d}Hz",
+            proxy=PROXY,
         )
     except (TypeError, ValueError) as exc:
         return web.json_response({"error": str(exc)}, status=400)
@@ -298,14 +327,18 @@ async def tts(request: web.Request) -> web.StreamResponse:
     try:
         await asyncio.wait_for(semaphore.acquire(), timeout=2.0)
     except asyncio.TimeoutError:
-        return web.json_response({"error": "当前生成任务较多，请稍后重试。"}, status=429)
+        return web.json_response(
+            {"error": "当前生成任务较多，请稍后重试。"}, status=429
+        )
 
-    response = web.StreamResponse(headers={
-        "Content-Type": "audio/mpeg",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "X-Accel-Buffering": "no",
-    })
+    response = web.StreamResponse(
+        headers={
+            "Content-Type": "audio/mpeg",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Accel-Buffering": "no",
+        }
+    )
     prepared = False
     audio_received = False
     try:
@@ -331,7 +364,9 @@ async def tts(request: web.Request) -> web.StreamResponse:
         if prepared:
             response.force_close()
         else:
-            return web.json_response({"error": "Edge TTS 生成失败，请稍后重试。"}, status=502)
+            return web.json_response(
+                {"error": "Edge TTS 生成失败，请稍后重试。"}, status=502
+            )
     finally:
         semaphore.release()
     return response
@@ -348,7 +383,11 @@ async def legado_config(request: web.Request) -> web.Response:
         config = build_legado_config(_base_url(request), name, voice, volume, pitch)
     except ValueError as exc:
         return web.json_response({"error": str(exc)}, status=400)
-    return web.json_response(config, headers={"Cache-Control": "no-store"}, dumps=lambda value: json.dumps(value, ensure_ascii=False))
+    return web.json_response(
+        config,
+        headers={"Cache-Control": "no-store"},
+        dumps=lambda value: json.dumps(value, ensure_ascii=False),
+    )
 
 
 def create_app() -> web.Application:
