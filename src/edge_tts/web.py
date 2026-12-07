@@ -145,19 +145,21 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
   u.searchParams.set("name",$("configName").value.trim()||"Edge TTS");
   return u.toString();
  }
- function importUrl(){return "legado://import/httpTTS?src="+encodeURIComponent(configUrl());}
+ function importUrl(sourceUrl=configUrl()){return "legado://import/httpTTS?src="+encodeURIComponent(sourceUrl);}
  function refreshConfigLinks(){$("downloadConfig").href=configUrl();$("importPreview").hidden=true;}
  async function previewImport(){
   if(!voiceSelect.value){$("importStatus").textContent="请先选择音色。";$("importStatus").className="status error";return;}
   const button=$("import");button.disabled=true;
+  const sourceUrl=configUrl(), link=importUrl(sourceUrl);
   try{
-   const response=await fetch(configUrl(),{cache:"no-store"});
+   const response=await fetch(sourceUrl,{cache:"no-store"});
    const body=await response.text();
    let config;
    try{config=JSON.parse(body);}catch(_){throw new Error(body||"服务端返回了无效配置");}
    if(!response.ok)throw new Error(config.error||"配置生成失败");
+   if(sourceUrl!==configUrl())throw new Error("预览期间配置发生变化，请重新点击一键导入。");
    $("previewJson").textContent=JSON.stringify(config,null,2);
-   $("previewLink").textContent=importUrl();
+   $("previewLink").textContent=link;
    $("importPreview").hidden=false;
    $("importStatus").className="status";$("importStatus").textContent="配置已生成。请检查完整 JSON 和导入链接，再确认导入。";
    $("importPreview").scrollIntoView({behavior:"smooth",block:"nearest"});
