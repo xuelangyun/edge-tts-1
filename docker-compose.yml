@@ -1,6 +1,6 @@
 services:
   edge-tts:
-    image: ghcr.io/xuelangyun/edge-tts-1:latest
+    image: swr.cn-east-3.myhuaweicloud.com/galbot/edge-tts:latest
     container_name: edge-tts
     restart: unless-stopped
     init: true
