@@ -48,6 +48,7 @@ button,.button{border:1px solid transparent;border-radius:10px;background:var(--
 button.secondary,.button.secondary{background:var(--panel2);border-color:var(--line);color:var(--text)}button:disabled{opacity:.5;cursor:not-allowed}
 .status{min-height:24px;color:var(--muted);margin-top:10px}.status.error{color:var(--danger)}audio{width:100%;margin-top:14px}
 .result{display:none;margin-top:14px}.tip{border-left:3px solid var(--accent);padding:9px 12px;background:#75b7ff0c;border-radius:0 8px 8px 0;color:var(--muted);font-size:13px}
+.preview{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#111c29}.preview[hidden]{display:none}.preview h3{font-size:16px;margin:0 0 8px}.preview pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-height:320px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;background:#0b1420;color:#dce9f8;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}.preview .preview-block{margin-top:12px}.preview .actions{margin-top:12px}
 footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 @media(max-width:640px){main{margin:26px auto 48px}.panel{padding:17px}.grid,.voice-grid{grid-template-columns:1fr}.actions>*{flex:1 1 100%}}
 </style>
@@ -87,6 +88,14 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 </div>
 <div class="status" id="importStatus" role="status">请确保手机可以访问本服务地址；通过反向代理部署时，建议设置 EDGE_TTS_PUBLIC_BASE_URL。</div>
 <div class="tip">一键导入使用阅读 App 的 legado://import/httpTTS 协议。服务端必须能被手机访问，不能填写容器内部地址。</div>
+<div id="importPreview" class="preview" hidden aria-live="polite">
+<h3>导入前配置预览</h3>
+<p class="hint">下面展示服务端实际生成的 JSON 配置，以及阅读 App 将打开的一键导入链接。请核对服务地址、音色和参数后再确认。</p>
+<div class="preview-block"><label for="previewJson">阅读 App 实际导入的 JSON 配置</label><pre id="previewJson"></pre></div>
+<div class="preview-block"><label for="previewLink">一键导入链接</label><pre id="previewLink"></pre></div>
+<div class="tip">编码提示：URL 中的 <code>%</code> 属于参数传输编码。不要手动添加反斜杠或重复替换百分号；预览会保留当前配置中的完整文本编码规则。URL 编码与正文中“%”符号的语音读法是两回事。</div>
+<div class="actions"><button id="confirmImport">确认并打开阅读 App</button><button id="closePreview" class="secondary">关闭预览</button></div>
+</div>
 </section>
 <footer>Powered by edge-tts · 声音由 Microsoft Edge 在线语音服务生成</footer>
 </main>
@@ -137,7 +146,24 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
   return u.toString();
  }
  function importUrl(){return "legado://import/httpTTS?src="+encodeURIComponent(configUrl());}
- function refreshConfigLinks(){$("downloadConfig").href=configUrl();}
+ function refreshConfigLinks(){$("downloadConfig").href=configUrl();$("importPreview").hidden=true;}
+ async function previewImport(){
+  if(!voiceSelect.value){$("importStatus").textContent="请先选择音色。";$("importStatus").className="status error";return;}
+  const button=$("import");button.disabled=true;
+  try{
+   const response=await fetch(configUrl(),{cache:"no-store"});
+   const body=await response.text();
+   let config;
+   try{config=JSON.parse(body);}catch(_){throw new Error(body||"服务端返回了无效配置");}
+   if(!response.ok)throw new Error(config.error||"配置生成失败");
+   $("previewJson").textContent=JSON.stringify(config,null,2);
+   $("previewLink").textContent=importUrl();
+   $("importPreview").hidden=false;
+   $("importStatus").className="status";$("importStatus").textContent="配置已生成。请检查完整 JSON 和导入链接，再确认导入。";
+   $("importPreview").scrollIntoView({behavior:"smooth",block:"nearest"});
+  }catch(e){$("importStatus").textContent="预览失败："+e.message;$("importStatus").className="status error";}
+  finally{button.disabled=false;}
+ }
  async function generate(){
   const v=values();
   if(!v.text.trim()){$("generateStatus").textContent="请先输入需要朗读的文字。";$("generateStatus").className="status error";return;}
@@ -156,7 +182,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
  voiceSearch.addEventListener("input",renderVoices);
  for(const id of ["rate","volume","pitch"])$(id).addEventListener("input",refreshRanges);
  $("generate").addEventListener("click",generate);
- $("import").addEventListener("click",()=>{if(!voiceSelect.value){$("importStatus").textContent="请先选择音色。";return;}location.assign(importUrl());});
+ $("import").addEventListener("click",previewImport);
+ $("confirmImport").addEventListener("click",()=>{const link=$("previewLink").textContent.trim();if(link.startsWith("legado://import/httpTTS?src="))location.assign(link);});
+ $("closePreview").addEventListener("click",()=>{$("importPreview").hidden=true;});
  $("copyImport").addEventListener("click",async()=>{
   const link=importUrl();
   try{await navigator.clipboard.writeText(link);$("importStatus").textContent="已复制一键导入链接，可在手机浏览器中打开。";}
