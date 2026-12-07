@@ -198,9 +198,7 @@ def _base_url(request: web.Request) -> str:
             .strip()
         )
         host = (
-            request.headers.get("X-Forwarded-Host", request.host)
-            .split(",")[0]
-            .strip()
+            request.headers.get("X-Forwarded-Host", request.host).split(",")[0].strip()
         )
         if scheme not in {"http", "https"} or not host:
             raise ValueError("Unable to determine the public service URL")
@@ -262,7 +260,7 @@ async def voices(request: web.Request) -> web.Response:
         if now - request.app["voices_cached_at"] < VOICE_CACHE_SECONDS:
             return web.json_response({"voices": request.app["voices_cache"]})
         try:
-            available = await list_voices()
+            available = await list_voices(proxy=PROXY)
             simplified = [
                 {
                     "locale": item.get("Locale", ""),
