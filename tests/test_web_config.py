@@ -1,5 +1,7 @@
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from typing import Optional
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
@@ -88,7 +90,7 @@ def test_form_post_decodes_text_once(monkeypatch: pytest.MonkeyPatch) -> None:
             rate: str,
             volume: str,
             pitch: str,
-            proxy: str | None,
+            proxy: Optional[str],
         ) -> None:
             captured.update(
                 text=text,
@@ -99,7 +101,7 @@ def test_form_post_decodes_text_once(monkeypatch: pytest.MonkeyPatch) -> None:
                 proxy=proxy,
             )
 
-        async def stream(self):
+        async def stream(self) -> AsyncIterator[dict[str, object]]:
             yield {"type": "audio", "data": b"fake-mp3"}
 
     monkeypatch.setattr(edge_web, "Communicate", FakeCommunicate)
