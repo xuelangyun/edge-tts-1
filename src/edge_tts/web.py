@@ -340,7 +340,7 @@ async def tts(request: web.Request) -> web.StreamResponse:  # noqa: PLR0911
     if request.method == "POST":
         try:
             if request.content_type == "application/x-www-form-urlencoded":
-                data = await request.post()
+                data = dict(await request.post())
             elif request.content_type == "application/json":
                 data = await request.json()
             else:
