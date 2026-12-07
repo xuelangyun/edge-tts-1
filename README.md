@@ -39,15 +39,20 @@ Without this setting, the service derives the URL from the incoming request host
 
 ### Docker
 
-After this change is merged, the Docker workflow publishes multi-architecture images to GitHub Container Registry:
+After this change is merged, GitHub Actions builds multi-architecture images for `linux/amd64` and `linux/arm64`, then publishes them to Huawei Cloud SWR when code is pushed to `master` or a version tag (`v*`) is pushed.
+
+Image repository:
 
 ~~~text
-ghcr.io/xuelangyun/edge-tts-1:latest
+swr.cn-east-3.myhuaweicloud.com/galbot/edge-tts
 ~~~
 
-For anonymous pulls, set the GHCR package visibility to Public after its first successful publish. Start with Docker Compose:
+The `master` branch publishes the `latest` and `master` tags. Version tags such as `v1.2.3` publish `1.2.3` and `1.2` tags. The workflow authenticates with the GitHub Actions secrets `HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY`.
+
+Before pulling a private SWR image, log in to the registry using the Docker login command provided by the Huawei Cloud SWR console. Start with Docker Compose:
 
 ~~~bash
+docker compose pull
 docker compose up -d
 ~~~
 
@@ -59,7 +64,7 @@ docker run -d \
   --restart unless-stopped \
   -p 8080:8080 \
   -e EDGE_TTS_PUBLIC_BASE_URL=https://tts.example.com \
-  ghcr.io/xuelangyun/edge-tts-1:latest
+  swr.cn-east-3.myhuaweicloud.com/galbot/edge-tts:latest
 ~~~
 
 Useful environment variables:
