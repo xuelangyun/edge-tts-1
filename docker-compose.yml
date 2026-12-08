@@ -3,9 +3,12 @@ services:
     image: swr.cn-east-3.myhuaweicloud.com/galbot/edge-tts:latest
     container_name: edge-tts
     restart: unless-stopped
-    init: true
+
+    # nerdctl/containerd: the application is reachable only from the host.
+    # Publish it through the host Nginx/Caddy on HTTPS for public access.
     ports:
-      - "${EDGE_TTS_PORT:-8080}:8080"
+      - "127.0.0.1:${EDGE_TTS_PORT:-8080}:8080"
+
     environment:
       EDGE_TTS_HOST: 0.0.0.0
       EDGE_TTS_PORT: 8080
@@ -13,3 +16,23 @@ services:
       EDGE_TTS_DEFAULT_VOICE: ${EDGE_TTS_DEFAULT_VOICE:-zh-CN-XiaoxiaoNeural}
       EDGE_TTS_MAX_CHARS: ${EDGE_TTS_MAX_CHARS:-5000}
       EDGE_TTS_MAX_CONCURRENT: ${EDGE_TTS_MAX_CONCURRENT:-4}
+
+    # Run without root privileges. The application and installed packages
+    # are read-only under /app and site-packages.
+    user: "65532:65532"
+
+    # Reduce container privileges.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Python/runtime temporary files only; no host directory is mounted.
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+
+    # Protect the host from resource exhaustion.
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 64
